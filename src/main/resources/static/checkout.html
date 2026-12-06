@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<!--
+  What the real frontend does (use with payment.gateway-mode=razorpay and test keys).
+  Open http://localhost:8080/checkout.html
+-->
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Book Inception</title>
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+</head>
+<body>
+<h3>Inception - Screen 1</h3>
+<p>Seat ids (comma separated): <input id="seats" value="1,2"></p>
+<button onclick="book()">Pay &amp; Book</button>
+<pre id="log"></pre>
+
+<script>
+    const log = (m) => document.getElementById('log').textContent += m + '\n';
+
+    async function book() {
+        // 1. Ask OUR server to lock seats and create a Razorpay order (amount decided by server).
+        const res = await fetch('/api/bookings', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID()},
+            body: JSON.stringify({
+                userId: 'user-1', showId: 1,
+                seatIds: document.getElementById('seats').value.split(',').map(Number)
+            })
+        });
+        const checkout = await res.json();
+        if (!res.ok) return log('Booking failed: ' + checkout.error);
+        log('Order ' + checkout.razorpayOrderId + ', seats held until ' + checkout.seatsHeldUntil);
+
+        // 2. Open Razorpay popup. Only the PUBLIC key id is used in the browser.
+        const rzp = new Razorpay({
+            key: checkout.razorpayKeyId,
+            order_id: checkout.razorpayOrderId,
+            amount: checkout.amountPaise,
+            currency: checkout.currency,
+            name: 'Movie Tickets',
+            // 3. Success: send the 3 values to OUR server for signature verification.
+            //    Never show "Booking confirmed" based on this handler alone.
+            handler: async (r) => {
+                const v = await fetch('/api/payments/verify', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        razorpayOrderId: r.razorpay_order_id,
+                        razorpayPaymentId: r.razorpay_payment_id,
+                        razorpaySignature: r.razorpay_signature
+                    })
+                });
+                log('Server says: ' + JSON.stringify(await v.json()));
+            },
+            // User closed the popup: seats stay held until expiry, user can click Pay again.
+            modal: {ondismiss: () => log('Popup closed - you can retry before the seat lock expires')}
+        });
+        // Failed attempt: popup stays open so the user can retry with another method.
+        rzp.on('payment.failed', (r) => log('Attempt failed: ' + r.error.description));
+        rzp.open();
+    }
+</script>
+</body>
+</html>
