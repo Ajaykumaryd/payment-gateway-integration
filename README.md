@@ -45,6 +45,7 @@ Read in this order if you are new to payment gateways:
 | 6 | [Code structure and entities](docs/06-code-structure.md) | Packages and why each entity exists |
 | 7 | [Running and testing](docs/07-running-and-testing.md) | Curl commands for every scenario, and switching to real Razorpay test mode |
 | 8 | [What production adds](docs/08-production-notes.md) | What was kept simple on purpose |
+| 9 | [Interview questions (scenario based)](docs/09-interview-scenario-questions.md) | 30 "what if..." questions with short answers and examples: service down after auto-pay, duplicate webhooks, late payments, refunds, chargebacks, microservices, and more |
 
 ## Where to look in the code
 
